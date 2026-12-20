@@ -4,6 +4,12 @@ import 'package:deleivery_app/screens/location/deleiveryAddressScreen.dart';
 import 'package:deleivery_app/home/resturantScreen.dart';
 import 'package:deleivery_app/search/search.dart';
 import 'package:deleivery_app/services/servicegate.dart';
+import 'package:deleivery_app/widget/home_slide_view.dart';
+import 'package:deleivery_app/widget/nearby_restaurants.dart';
+import 'package:deleivery_app/widget/neraby.dart';
+import 'package:deleivery_app/widget/resturant_data.dart';
+import 'package:deleivery_app/widget/resturant_list_section.dart';
+import 'package:deleivery_app/widget/resturant_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -167,85 +173,113 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, query, _) {
         final bool searching = query.trim().isNotEmpty;
 
-        return StretchingOverscrollIndicator(
-          axisDirection: AxisDirection.down,
-          child: CustomScrollView(
-            controller: _scrollController,
-            physics: const ClampingScrollPhysics(),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: [
-              const SliverToBoxAdapter(child: _HomeLocationHeader()),
+        return CustomScrollView(
+          controller: _scrollController,
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            const SliverToBoxAdapter(child: _HomeLocationHeader()),
 
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _PinnedSearchBarDelegate(),
-              ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedSearchBarDelegate(),
+            ),
 
-              if (searching)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.only(top: 8.h, bottom: 140.h),
-                    child: SearchResultsView(query: query),
-                  ),
-                )
-              else
-                SliverToBoxAdapter(
-                  child: ServiceGate(
-                    // Room for the spinner / "unavailable" message inside
-                    // the scroll view.
-                    placeholderHeight: 420.h,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const RepaintBoundary(child: CategoryRow()),
+            if (searching)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: 8.h, bottom: 140.h),
+                  child: SearchResultsView(query: query),
+                ),
+              )
+            else
+              SliverToBoxAdapter(
+                child: ServiceGate(
+                  // Room for the spinner / "unavailable" message inside
+                  // the scroll view.
+                  placeholderHeight: 420.h,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // const RepaintBoundary(child: CategoryRow()),
+                      RepaintBoundary(
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 12.h, bottom: 100.h),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10.w),
+                                child: const HomeSliderView(),
+                              ),
 
-                        RepaintBoundary(
-                          child: Padding(
-                            padding: EdgeInsets.only(top: 12.h, bottom: 100.h),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 10.w,
-                                  ),
-                                  child: const PromoBannerCarousel(),
+                              SizedBox(height: 18.h),
+
+                              //                             const TopPicksSection(),
+                              SizedBox(height: 8.h),
+
+                              const WhatsOnYourMindSection(),
+
+                              SizedBox(height: 22.h),
+
+                              ValueListenableBuilder<List<Restaurant>>(
+                                valueListenable: ServiceAvailability
+                                    .instance
+                                    .restaurantModels,
+                                builder: (context, list, _) {
+                                  if (list.isEmpty)
+                                    return const SizedBox.shrink();
+
+                                  final popular = List<Restaurant>.from(list)
+                                    ..sort(
+                                      (a, b) => b.rating.compareTo(a.rating),
+                                    );
+
+                                  return PopularSection(
+                                    title: 'Top Popular Restaurants',
+                                    items: popular.take(10).toList(),
+                                  );
+                                },
+                              ),
+                              Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 20.w),
+                                child: NearbyBanner(
+                                  imagePath: 'assets/restaurant.png',
+                                  onSeeLocation: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const NearbyRestaurantsScreen(),
+                                      ),
+                                    );
+                                  },
                                 ),
-
-                                SizedBox(height: 18.h),
-
-                                const TopPicksSection(),
-
-                                SizedBox(height: 8.h),
-
-                                const WhatsOnYourMindSection(),
-
-                                SizedBox(height: 22.h),
-
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 10.w,
-                                  ),
-                                  child: const FreeDeliveryBanner(),
-                                ),
-                              ],
-                            ),
+                              ),
+                              SizedBox(height: 4.h),
+                              RestaurantListSection(),
+                              // Padding(
+                              //   padding: EdgeInsets.symmetric(
+                              //     horizontal: 10.w,
+                              //   ),
+                              //   child: const FreeDeliveryBanner(),
+                              // ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         );
       },
     );
   }
-
-  // ===========================================================================
   // OTHER TABS
-  // ===========================================================================
 
   Widget _buildOtherTabsView() {
     if (_currentIndex == 1) {
@@ -681,97 +715,97 @@ class _CircleIconButton extends StatelessWidget {
 // CATEGORY ROW
 // =============================================================================
 
-class CategoryRow extends StatefulWidget {
-  const CategoryRow({super.key});
+// class CategoryRow extends StatefulWidget {
+//   const CategoryRow({super.key});
 
-  @override
-  State<CategoryRow> createState() => _CategoryRowState();
-}
+//   @override
+//   State<CategoryRow> createState() => _CategoryRowState();
+// }
 
-class _CategoryRowState extends State<CategoryRow> {
-  int _selectedIndex = 0;
+// class _CategoryRowState extends State<CategoryRow> {
+//   int _selectedIndex = 0;
 
-  static const List<_CategoryData> _categories = [
-    _CategoryData(icon: Icons.grid_view_rounded, label: 'All'),
-    _CategoryData(icon: Icons.percent_rounded, label: 'Offers'),
-    _CategoryData(icon: Icons.ramen_dining_rounded, label: 'Biryani'),
-    _CategoryData(icon: Icons.local_pizza_rounded, label: 'Pizza'),
-    _CategoryData(icon: Icons.lunch_dining_rounded, label: 'Burgers'),
-    _CategoryData(icon: Icons.more_horiz_rounded, label: 'More'),
-  ];
+//   static const List<_CategoryData> _categories = [
+//     _CategoryData(icon: Icons.grid_view_rounded, label: 'All'),
+//     _CategoryData(icon: Icons.percent_rounded, label: 'Offers'),
+//     _CategoryData(icon: Icons.ramen_dining_rounded, label: 'Biryani'),
+//     _CategoryData(icon: Icons.local_pizza_rounded, label: 'Pizza'),
+//     _CategoryData(icon: Icons.lunch_dining_rounded, label: 'Burgers'),
+//     _CategoryData(icon: Icons.more_horiz_rounded, label: 'More'),
+//   ];
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      padding: EdgeInsets.symmetric(vertical: 8.h),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: 8.w),
-        child: Row(
-          children: List.generate(_categories.length, (index) {
-            final bool selected = index == _selectedIndex;
+//   @override
+//   Widget build(BuildContext context) {
+//     return Container(
+//       color: Colors.white,
+//       padding: EdgeInsets.symmetric(vertical: 8.h),
+//       child: SingleChildScrollView(
+//         scrollDirection: Axis.horizontal,
+//         padding: EdgeInsets.symmetric(horizontal: 8.w),
+//         child: Row(
+//           children: List.generate(_categories.length, (index) {
+//             final bool selected = index == _selectedIndex;
 
-            final item = _categories[index];
+//             final item = _categories[index];
 
-            return GestureDetector(
-              onTap: () => setState(() => _selectedIndex = index),
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: EdgeInsets.only(right: 18.w),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 45.w,
-                      height: 45.w,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selected ? kBrandRed : Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.08),
-                            blurRadius: 8.r,
-                            offset: const Offset(0, 0),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        item.icon,
-                        color: selected ? Colors.white : kBrandRed,
-                        size: 26.sp,
-                      ),
-                    ),
+//             return GestureDetector(
+//               onTap: () => setState(() => _selectedIndex = index),
+//               behavior: HitTestBehavior.opaque,
+//               child: Padding(
+//                 padding: EdgeInsets.only(right: 18.w),
+//                 child: Column(
+//                   mainAxisSize: MainAxisSize.min,
+//                   children: [
+//                     Container(
+//                       width: 45.w,
+//                       height: 45.w,
+//                       decoration: BoxDecoration(
+//                         shape: BoxShape.circle,
+//                         color: selected ? kBrandRed : Colors.white,
+//                         boxShadow: [
+//                           BoxShadow(
+//                             color: Colors.black.withOpacity(0.08),
+//                             blurRadius: 8.r,
+//                             offset: const Offset(0, 0),
+//                           ),
+//                         ],
+//                       ),
+//                       child: Icon(
+//                         item.icon,
+//                         color: selected ? Colors.white : kBrandRed,
+//                         size: 26.sp,
+//                       ),
+//                     ),
 
-                    SizedBox(height: 3.h),
+//                     SizedBox(height: 3.h),
 
-                    Text(
-                      item.label,
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: selected ? kBrandRed : Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
-        ),
-      ),
-    );
-  }
-}
+//                     Text(
+//                       item.label,
+//                       style: TextStyle(
+//                         fontSize: 12.sp,
+//                         fontWeight: selected
+//                             ? FontWeight.w700
+//                             : FontWeight.w500,
+//                         color: selected ? kBrandRed : Colors.black87,
+//                       ),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//             );
+//           }),
+//         ),
+//       ),
+//     );
+//   }
+// }
 
-class _CategoryData {
-  final IconData icon;
-  final String label;
+// class _CategoryData {
+//   final IconData icon;
+//   final String label;
 
-  const _CategoryData({required this.icon, required this.label});
-}
+//   const _CategoryData({required this.icon, required this.label});
+// }
 
 // =============================================================================
 // PROMO BANNER DATA
@@ -1075,278 +1109,278 @@ class _PromoBannerCard extends StatelessWidget {
 // TOP PICKS DATA
 // =============================================================================
 
-class _TopPickData {
-  final String image;
-  final String name;
-  final String rating;
-  final String time;
-  final String price;
+// class _TopPickData {
+//   final String image;
+//   final String name;
+//   final String rating;
+//   final String time;
+//   final String price;
 
-  const _TopPickData({
-    required this.image,
-    required this.name,
-    required this.rating,
-    required this.time,
-    required this.price,
-  });
-}
+//   const _TopPickData({
+//     required this.image,
+//     required this.name,
+//     required this.rating,
+//     required this.time,
+//     required this.price,
+//   });
+// }
 
 // =============================================================================
 // TOP PICKS SECTION
 // =============================================================================
 
-class TopPicksSection extends StatelessWidget {
-  const TopPicksSection({super.key});
+// class TopPicksSection extends StatelessWidget {
+//   const TopPicksSection({super.key});
 
-  static const List<_TopPickData> _items = [
-    _TopPickData(
-      image: 'assets/biryani.png',
-      name: 'Biryani House',
-      rating: '4.6',
-      time: '30 mins',
-      price: '₹199 for one',
-    ),
-    _TopPickData(
-      image: 'assets/pizza.png',
-      name: 'Pizza Palace',
-      rating: '4.5',
-      time: '25 mins',
-      price: '₹149 for one',
-    ),
-    _TopPickData(
-      image: 'assets/noodles.png',
-      name: 'Spice Corner',
-      rating: '4.4',
-      time: '30 mins',
-      price: '₹199 for one',
-    ),
-  ];
+//   static const List<_TopPickData> _items = [
+//     _TopPickData(
+//       image: 'assets/biryani.png',
+//       name: 'Biryani House',
+//       rating: '4.6',
+//       time: '30 mins',
+//       price: '₹199 for one',
+//     ),
+//     _TopPickData(
+//       image: 'assets/pizza.png',
+//       name: 'Pizza Palace',
+//       rating: '4.5',
+//       time: '25 mins',
+//       price: '₹149 for one',
+//     ),
+//     _TopPickData(
+//       image: 'assets/noodles.png',
+//       name: 'Spice Corner',
+//       rating: '4.4',
+//       time: '30 mins',
+//       price: '₹199 for one',
+//     ),
+//   ];
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16.w),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Top Picks Near You',
-                style: TextStyle(
-                  fontSize: 19.sp,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.black87,
-                ),
-              ),
+//   @override
+//   Widget build(BuildContext context) {
+//     return Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         Padding(
+//           padding: EdgeInsets.symmetric(horizontal: 16.w),
+//           child: Row(
+//             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//             children: [
+//               Text(
+//                 'Top Picks Near You',
+//                 style: TextStyle(
+//                   fontSize: 19.sp,
+//                   fontWeight: FontWeight.w800,
+//                   color: Colors.black87,
+//                 ),
+//               ),
 
-              GestureDetector(
-                onTap: () {},
-                child: Row(
-                  children: [
-                    Text(
-                      'See all',
-                      style: TextStyle(
-                        color: kBrandRed,
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+//               GestureDetector(
+//                 onTap: () {},
+//                 child: Row(
+//                   children: [
+//                     Text(
+//                       'See all',
+//                       style: TextStyle(
+//                         color: kBrandRed,
+//                         fontSize: 14.sp,
+//                         fontWeight: FontWeight.w700,
+//                       ),
+//                     ),
 
-                    SizedBox(width: 4.w),
+//                     SizedBox(width: 4.w),
 
-                    Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      color: kBrandRed,
-                      size: 14.sp,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+//                     Icon(
+//                       Icons.arrow_forward_ios_rounded,
+//                       color: kBrandRed,
+//                       size: 14.sp,
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
 
-        SizedBox(height: 10.h),
+//         SizedBox(height: 10.h),
 
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12.w),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: List.generate(_items.length, (index) {
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4.w),
-                  child: _TopPickCard(data: _items[index]),
-                ),
-              );
-            }),
-          ),
-        ),
-      ],
-    );
-  }
-}
+//         Padding(
+//           padding: EdgeInsets.symmetric(horizontal: 12.w),
+//           child: Row(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: List.generate(_items.length, (index) {
+//               return Expanded(
+//                 child: Padding(
+//                   padding: EdgeInsets.symmetric(horizontal: 4.w),
+//                   child: _TopPickCard(data: _items[index]),
+//                 ),
+//               );
+//             }),
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }
 
-// =============================================================================
-// TOP PICK CARD
-// =============================================================================
-// ONLY CHANGE HERE:
-// Tapping the card now opens RestaurantScreen.
-// =============================================================================
+// // =============================================================================
+// // TOP PICK CARD
+// // =============================================================================
+// // ONLY CHANGE HERE:
+// // Tapping the card now opens RestaurantScreen.
+// // =============================================================================
 
-class _TopPickCard extends StatelessWidget {
-  final _TopPickData data;
+// class _TopPickCard extends StatelessWidget {
+//   final _TopPickData data;
 
-  const _TopPickCard({required this.data});
+//   const _TopPickCard({required this.data});
 
-  void _openRestaurant(BuildContext context) {
-    String categories;
+//   void _openRestaurant(BuildContext context) {
+//     String categories;
 
-    if (data.name == 'Biryani House') {
-      categories = 'Biryani  •  North Indian  •  Mughlai';
-    } else if (data.name == 'Pizza Palace') {
-      categories = 'Pizza  •  Italian  •  Fast Food';
-    } else {
-      categories = 'Chinese  •  Asian  •  Fast Food';
-    }
+//     if (data.name == 'Biryani House') {
+//       categories = 'Biryani  •  North Indian  •  Mughlai';
+//     } else if (data.name == 'Pizza Palace') {
+//       categories = 'Pizza  •  Italian  •  Fast Food';
+//     } else {
+//       categories = 'Chinese  •  Asian  •  Fast Food';
+//     }
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RestaurantScreen(
-          restaurantName: data.name,
-          heroImage: data.image,
-          rating: data.rating,
-          reviewCount: '12.8K',
-          deliveryTime: data.time,
-          deliveryFee: '₹19 delivery fee',
-          categories: categories,
-        ),
-      ),
-    );
-  }
+//     Navigator.push(
+//       context,
+//       MaterialPageRoute(
+//         builder: (_) => RestaurantScreen(
+//           restaurantName: data.name,
+//           heroImage: data.image,
+//           rating: data.rating,
+//           reviewCount: '12.8K',
+//           deliveryTime: data.time,
+//           deliveryFee: '₹19 delivery fee',
+//           categories: categories,
+//         ),
+//       ),
+//     );
+//   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Decode the picture at the size it is shown (smoother scroll).
-    final int imageCacheWidth =
-        (MediaQuery.sizeOf(context).width /
-                3 *
-                MediaQuery.devicePixelRatioOf(context))
-            .round();
+//   @override
+//   Widget build(BuildContext context) {
+//     // Decode the picture at the size it is shown (smoother scroll).
+//     final int imageCacheWidth =
+//         (MediaQuery.sizeOf(context).width /
+//                 3 *
+//                 MediaQuery.devicePixelRatioOf(context))
+//             .round();
 
-    return GestureDetector(
-      onTap: () => _openRestaurant(context),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18.r),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.08),
-              blurRadius: 12.r,
-              offset: const Offset(0, 0),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 1.2,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Image.asset(
-                      data.image,
-                      fit: BoxFit.cover,
-                      cacheWidth: imageCacheWidth,
-                    ),
-                  ),
+//     return GestureDetector(
+//       onTap: () => _openRestaurant(context),
+//       behavior: HitTestBehavior.opaque,
+//       child: Container(
+//         width: double.infinity,
+//         decoration: BoxDecoration(
+//           color: Colors.white,
+//           borderRadius: BorderRadius.circular(18.r),
+//           boxShadow: [
+//             BoxShadow(
+//               color: Colors.black.withOpacity(0.08),
+//               blurRadius: 12.r,
+//               offset: const Offset(0, 0),
+//             ),
+//           ],
+//         ),
+//         clipBehavior: Clip.antiAlias,
+//         child: Column(
+//           crossAxisAlignment: CrossAxisAlignment.start,
+//           children: [
+//             AspectRatio(
+//               aspectRatio: 1.2,
+//               child: Stack(
+//                 children: [
+//                   Positioned.fill(
+//                     child: Image.asset(
+//                       data.image,
+//                       fit: BoxFit.cover,
+//                       cacheWidth: imageCacheWidth,
+//                     ),
+//                   ),
 
-                  Positioned(
-                    top: 8.h,
-                    right: 8.w,
-                    child: Container(
-                      width: 26.w,
-                      height: 26.w,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
-                            blurRadius: 6.r,
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.favorite_border_rounded,
-                        color: kBrandRed,
-                        size: 16.sp,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+//                   Positioned(
+//                     top: 8.h,
+//                     right: 8.w,
+//                     child: Container(
+//                       width: 26.w,
+//                       height: 26.w,
+//                       decoration: BoxDecoration(
+//                         color: Colors.white,
+//                         shape: BoxShape.circle,
+//                         boxShadow: [
+//                           BoxShadow(
+//                             color: Colors.black.withOpacity(0.12),
+//                             blurRadius: 6.r,
+//                           ),
+//                         ],
+//                       ),
+//                       child: Icon(
+//                         Icons.favorite_border_rounded,
+//                         color: kBrandRed,
+//                         size: 16.sp,
+//                       ),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//             ),
 
-            Padding(
-              padding: EdgeInsets.fromLTRB(8.w, 8.h, 8.w, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      data.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ),
+//             Padding(
+//               padding: EdgeInsets.fromLTRB(8.w, 8.h, 8.w, 0),
+//               child: Row(
+//                 children: [
+//                   Expanded(
+//                     child: Text(
+//                       data.name,
+//                       maxLines: 1,
+//                       overflow: TextOverflow.ellipsis,
+//                       style: TextStyle(
+//                         fontSize: 13.sp,
+//                         fontWeight: FontWeight.w700,
+//                         color: Colors.black87,
+//                       ),
+//                     ),
+//                   ),
 
-                  Icon(Icons.star_rounded, color: kBrandRed, size: 14.sp),
+//                   Icon(Icons.star_rounded, color: kBrandRed, size: 14.sp),
 
-                  SizedBox(width: 2.w),
+//                   SizedBox(width: 2.w),
 
-                  Text(
-                    data.rating,
-                    style: TextStyle(
-                      fontSize: 11.sp,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+//                   Text(
+//                     data.rating,
+//                     style: TextStyle(
+//                       fontSize: 11.sp,
+//                       fontWeight: FontWeight.w600,
+//                       color: Colors.black87,
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//             ),
 
-            Padding(
-              padding: EdgeInsets.fromLTRB(8.w, 4.h, 8.w, 10.h),
-              child: Text(
-                '${data.time} • ${data.price}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5.sp,
-                  color: Colors.grey.shade700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+//             Padding(
+//               padding: EdgeInsets.fromLTRB(8.w, 4.h, 8.w, 10.h),
+//               child: Text(
+//                 '${data.time} • ${data.price}',
+//                 maxLines: 1,
+//                 overflow: TextOverflow.ellipsis,
+//                 style: TextStyle(
+//                   fontSize: 10.5.sp,
+//                   color: Colors.grey.shade700,
+//                 ),
+//               ),
+//             ),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+// }
 
 // =============================================================================
 // WHAT'S ON YOUR MIND DATA
@@ -1599,105 +1633,105 @@ class CustomBottomNavBar extends StatelessWidget {
 // FREE DELIVERY BANNER
 // =============================================================================
 
-class FreeDeliveryBanner extends StatelessWidget {
-  const FreeDeliveryBanner({super.key});
+// class FreeDeliveryBanner extends StatelessWidget {
+//   const FreeDeliveryBanner({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(20.w),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22.r),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [kBrandRedLight, kBrandRed, kBrandRedDark],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: kBrandRed.withOpacity(0.35),
-            blurRadius: 16.r,
-            offset: const Offset(0, 0),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'FREE DELIVERY',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 22.sp,
-                    fontWeight: FontWeight.w800,
-                    height: 1.0,
-                  ),
-                ),
+//   @override
+//   Widget build(BuildContext context) {
+//     return Container(
+//       width: double.infinity,
+//       padding: EdgeInsets.all(20.w),
+//       decoration: BoxDecoration(
+//         borderRadius: BorderRadius.circular(22.r),
+//         gradient: const LinearGradient(
+//           begin: Alignment.topLeft,
+//           end: Alignment.bottomRight,
+//           colors: [kBrandRedLight, kBrandRed, kBrandRedDark],
+//         ),
+//         boxShadow: [
+//           BoxShadow(
+//             color: kBrandRed.withOpacity(0.35),
+//             blurRadius: 16.r,
+//             offset: const Offset(0, 0),
+//           ),
+//         ],
+//       ),
+//       child: Row(
+//         children: [
+//           Expanded(
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               mainAxisAlignment: MainAxisAlignment.center,
+//               children: [
+//                 Text(
+//                   'FREE DELIVERY',
+//                   style: TextStyle(
+//                     color: Colors.white,
+//                     fontSize: 22.sp,
+//                     fontWeight: FontWeight.w800,
+//                     height: 1.0,
+//                   ),
+//                 ),
 
-                SizedBox(height: 6.h),
+//                 SizedBox(height: 6.h),
 
-                Text(
-                  'On orders above ₹199',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.95),
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+//                 Text(
+//                   'On orders above ₹199',
+//                   style: TextStyle(
+//                     color: Colors.white.withOpacity(0.95),
+//                     fontSize: 14.sp,
+//                     fontWeight: FontWeight.w600,
+//                   ),
+//                 ),
 
-                SizedBox(height: 14.h),
+//                 SizedBox(height: 14.h),
 
-                GestureDetector(
-                  onTap: () {},
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 18.w,
-                      vertical: 10.h,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24.r),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Order Now',
-                          style: TextStyle(
-                            color: kBrandRed,
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+//                 GestureDetector(
+//                   onTap: () {},
+//                   child: Container(
+//                     padding: EdgeInsets.symmetric(
+//                       horizontal: 18.w,
+//                       vertical: 10.h,
+//                     ),
+//                     decoration: BoxDecoration(
+//                       color: Colors.white,
+//                       borderRadius: BorderRadius.circular(24.r),
+//                     ),
+//                     child: Row(
+//                       mainAxisSize: MainAxisSize.min,
+//                       children: [
+//                         Text(
+//                           'Order Now',
+//                           style: TextStyle(
+//                             color: kBrandRed,
+//                             fontSize: 13.sp,
+//                             fontWeight: FontWeight.w700,
+//                           ),
+//                         ),
 
-                        SizedBox(width: 6.w),
+//                         SizedBox(width: 6.w),
 
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          color: kBrandRed,
-                          size: 15.sp,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+//                         Icon(
+//                           Icons.arrow_forward_rounded,
+//                           color: kBrandRed,
+//                           size: 15.sp,
+//                         ),
+//                       ],
+//                     ),
+//                   ),
+//                 ),
+//               ],
+//             ),
+//           ),
 
-          SizedBox(width: 20.w),
+//           SizedBox(width: 20.w),
 
-          Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 72.sp),
-        ],
-      ),
-    );
-  }
-}
+//           Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 72.sp),
+//         ],
+//       ),
+//     );
+//   }
+// }
 
 // =============================================================================
 // NAV ITEM DATA

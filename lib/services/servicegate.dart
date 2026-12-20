@@ -1,8 +1,10 @@
 import 'package:deleivery_app/api/baseapi.dart';
+import 'package:deleivery_app/api/home_slider.dart';
 import 'package:deleivery_app/api/resturant_Api.dart';
 import 'package:deleivery_app/api/zoneapi.dart';
 import 'package:deleivery_app/screens/location/deleiveryAddressScreen.dart';
 import 'package:deleivery_app/screens/location/locationstore.dart';
+import 'package:deleivery_app/widget/resturant_data.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -24,17 +26,42 @@ class ServiceAvailability {
 
   String message = '';
 
-  /// Restaurants returned by GET /consumer/restaurants/all for the saved
-  /// location (empty until the check finishes). Use it to build real cards.
+  /// Raw restaurants from GET /consumer/restaurants/all (every page).
   final ValueNotifier<List<Map<String, dynamic>>> restaurants =
       ValueNotifier<List<Map<String, dynamic>>>(<Map<String, dynamic>>[]);
 
+  /// Same data converted to the Restaurant model. Use this for the UI.
+  final ValueNotifier<List<Restaurant>> restaurantModels =
+      ValueNotifier<List<Restaurant>>(<Restaurant>[]);
+
+  /// Home slider banners from GET /consumer/home-slider for the same zones.
+  final ValueNotifier<List<Map<String, dynamic>>> banners =
+      ValueNotifier<List<Map<String, dynamic>>>(<Map<String, dynamic>>[]);
+
+  /// Saved by check(); the Nearby screen needs them for its own API call.
+  List<int> currentZoneIds = <int>[];
+  double? userLat;
+  double? userLng;
+
   int _runId = 0; // ignores answers from an older, slower check
 
-  /// Reads the saved lat/lng, then calls
-  ///   1) GET /consumer/config/zone-id
-  ///   2) GET /consumer/restaurants/all?zone_id=..
-  /// Call it when Home opens (app open + after the location changes).
+  void _clearAll() {
+    restaurants.value = <Map<String, dynamic>>[];
+    restaurantModels.value = <Restaurant>[];
+    banners.value = <Map<String, dynamic>>[];
+  }
+
+  /// Loads the slider. A slider problem must never block the app.
+  Future<void> _loadBanners(List<int> zoneIds, int runId) async {
+    try {
+      final list = await HomeSliderApi.fetchAll(zoneIds: zoneIds);
+      if (runId != _runId) return;
+      banners.value = list;
+    } catch (e) {
+      debugPrint('ServiceAvailability: slider failed: $e');
+    }
+  }
+
   Future<void> check() async {
     final int runId = ++_runId;
 
@@ -51,6 +78,7 @@ class ServiceAvailability {
 
       if (location == null) {
         debugPrint('ServiceAvailability: no saved location');
+        _clearAll();
         finish(ServiceStatus.unavailable);
         return;
       }
@@ -64,29 +92,38 @@ class ServiceAvailability {
         lng: lng,
       );
       await LocationStore.saveZoneIds(zoneIds);
+      currentZoneIds = zoneIds;
+      userLat = lat;
+      userLng = lng;
 
       if (kDebugMode) {
         debugPrint('ServiceAvailability: lat=$lat lng=$lng zones=$zoneIds');
       }
 
       if (zoneIds.isEmpty) {
-        restaurants.value = <Map<String, dynamic>>[];
+        _clearAll();
         finish(ServiceStatus.unavailable);
         return;
       }
 
-      // 2) Ask for ALL restaurants that accept these zone ids.
+      // Slider runs at the same time and never blocks the restaurants.
+      _loadBanners(zoneIds, runId);
+
+      // 2) Every restaurant (all pages) for these zone ids.
       final List<Map<String, dynamic>>? found = await RestaurantApi.fetchAll(
         zoneIds: zoneIds,
       );
 
+      if (runId != _runId) return; // a newer check has started
+
       if (found == null) {
-        // The server answered but the list was not recognised: don't block.
+        // Server answered but the list was not recognised: don't block.
         finish(ServiceStatus.available);
         return;
       }
 
       restaurants.value = found;
+      restaurantModels.value = found.map(Restaurant.fromJson).toList();
 
       if (kDebugMode) {
         debugPrint('ServiceAvailability: restaurants=${found.length}');
@@ -97,7 +134,8 @@ class ServiceAvailability {
       );
     } on ApiException catch (e) {
       finish(ServiceStatus.error, e.message);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ServiceAvailability: error $e');
       finish(ServiceStatus.error, 'Something went wrong. Please try again.');
     }
   }
@@ -105,17 +143,6 @@ class ServiceAvailability {
 
 // =============================================================================
 // SERVICE GATE
-// =============================================================================
-//
-//   ServiceGate(child: yourHomeContent)
-//
-//   available   -> shows [child]
-//   unavailable -> "Service unavailable in your area" + Change Location
-//   error       -> message + Retry
-//   loading     -> spinner
-//
-// [placeholderHeight]: use it when the gate sits inside a scroll view
-// (unbounded height) so the spinner / messages get some room.
 // =============================================================================
 
 class ServiceGate extends StatelessWidget {

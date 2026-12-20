@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 
 /// 1) Put your server address here (same host your Swagger page uses).
 ///    No trailing slash.
-const String kBaseUrl = 'https://voice-shortcut-customs.ngrok-free.dev/api';
+const String kBaseUrl = 'https://slate-backend-dm9s.onrender.com/';
 
 /// A simple error type the screens can catch and show to the user.
 class ApiException implements Exception {
